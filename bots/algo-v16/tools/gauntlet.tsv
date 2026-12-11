@@ -1,0 +1,14 @@
+# Gauntlet (PLAN_V9 1.5). name<TAB>spec<TAB>notes. smoke_algo fairness-checks every fair algo entry (run it from the tree root).
+# Arena extras: ts needs --ts-bridge tools/ts/ts_engine_bridge.mjs; cheat=1 entries need --allow-cheat; champion-fir needs --b-search fixes.
+ts	ts	TS smart engine (milestone only; saturated by v13+)
+v2	algo:hiddenAceTarget=1,loneAce=60,aceGuard=15,prior=1	solid defender: a never-lose check, not a strength measure
+v13	algo:hiddenAceTarget=1,loneAce=60,aceGuard=15,prior=1,aceJoker=150,aceGuard=60,loneAce=150,kl=1,hunt=1000,huntFlee=1,endCards=8,klOppLook=1	frozen reference (tag algo-v13)
+v15	algo:hiddenAceTarget=1,loneAce=150,aceGuard=60,prior=1,aceJoker=150,kl=1,hunt=1000,huntFlee=1,endCards=8,klOppLook=1,atkExpose=1,selfRead=0.5,atkFix=1,klOppPartial=1	the rung below v16
+v16	algo:hiddenAceTarget=1,loneAce=150,aceGuard=60,prior=1,aceJoker=150,kl=1,hunt=1000,huntFlee=1,endCards=8,klOppLook=1,atkExpose=1,selfRead=0.5,atkFix=1,klOppPartial=1,quickWorlds=8	the browser release (tag algo-v16)
+x3	algo:cheat=1,drawPressure=800,threatOwn=0.9,pressOwn=0.5	omniscient, aggressive (needs --allow-cheat)
+x5	algo:hiddenAceTarget=1,loneAce=60,aceGuard=15,prior=1,aceJoker=150,aceGuard=60,loneAce=150,hunt=1000,huntFlee=1,endCards=8,cheat=1,drawPressure=800,threatOwn=0.9,pressOwn=0.5	omniscient, v12-style + pressure (needs --allow-cheat)
+champion-fir	../assets/champion-fir.bin	strongest local net (--b-search fixes)
+two	algo:hiddenAceTarget=1,loneAce=150,aceGuard=60,prior=1,aceJoker=150,kl=1,hunt=1000,huntFlee=1,endCards=8,klOppLook=1,atkExpose=1,selfRead=0.5,atkFix=1,klOppPartial=1,quickWorlds=8,kl=0,deep=1,deepCands=12,deepReplies=6,deepBeam=6,deepWorlds=8,drawPressure=800,threatOwn=0.9,pressOwn=0.5	two-turn exploiter: deep lookahead decides (kl=0; with kl=1 deep barely changes a turn), X3 attack weights
+two-omni	algo:hiddenAceTarget=1,loneAce=150,aceGuard=60,prior=1,aceJoker=150,kl=1,hunt=1000,huntFlee=1,endCards=8,klOppLook=1,atkExpose=1,selfRead=0.5,atkFix=1,klOppPartial=1,quickWorlds=8,kl=0,deep=1,deepCands=12,deepReplies=6,deepBeam=6,deepWorlds=8,drawPressure=800,threatOwn=0.9,pressOwn=0.5,cheat=1	the two-turn exploiter seeing every card (stress test; --allow-cheat)
+brawler	algo:prior=1,threatOwn=1.6,pressOwn=1.0,drawPressure=1500,contempt=-400,advance=2.5,hiddenTarget=0.8	early mass attack, after the user's 6-turn win against v15
+tell	algo:hiddenAceTarget=1,loneAce=150,aceGuard=60,prior=1,aceJoker=150,kl=1,hunt=1000,huntFlee=1,endCards=8,klOppLook=1,atkExpose=1,selfRead=0.5,atkFix=1,klOppPartial=1,quickWorlds=8,priorPath=tools/priors/v16_tells.txt	movement-tell exploiter: v16 with a prior fitted on v16's own games (fit-prior --out)

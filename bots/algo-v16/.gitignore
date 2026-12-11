@@ -1,0 +1,12 @@
+# build outputs
+build/
+bin/
+bin-*/
+*.exe
+*.o
+*.d
+# run outputs and logs
+*.log
+runs/
+*ckpt*.bin
+__pycache__/
