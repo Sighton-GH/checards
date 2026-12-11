@@ -1,0 +1,338 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Checards vs bots</title>
+<style>
+  :root { --bg:#f6f4ee; --fg:#211f26; --muted:#6d6a63; --panel:#fff; --line:#d9d4c6; --red:#c12e2b; --blk:#2b2b33;
+          --sel:#e3ae35; --move:#2f7d4f; --atk:#c12e2b; --sq1:#efe9d8; --sq2:#e2d9c0; --band:#f3e7b8; }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg:#17161a; --fg:#ece8dd; --muted:#9a968b; --panel:#222127; --line:#3a3841; --sq1:#2d2b33; --sq2:#26242b; --band:#4a4328; }
+  }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--fg); font:15px/1.4 system-ui, sans-serif; }
+  header { padding:10px 16px; border-bottom:1px solid var(--line); display:flex; gap:12px; align-items:center; flex-wrap:wrap; }
+  header h1 { font-size:17px; margin:0; font-weight:650; }
+  main { display:flex; gap:16px; padding:16px; flex-wrap:wrap; align-items:flex-start; }
+  #boardWrap { flex:0 0 auto; max-width:100%; }
+  #boardWrap > .muted { max-width:calc(7 * min(11.5vw, 74px) + 4px); }
+  #board { width:max-content; max-width:100%; display:grid; grid-template-columns:repeat(7, var(--cell)); grid-auto-rows:var(--cell); --cell:min(11.5vw, 74px);
+           border:2px solid var(--line); border-radius:6px; overflow:hidden; }
+  .sq { position:relative; border:0; padding:0; background:var(--sq1); cursor:default; display:flex; flex-direction:column;
+        align-items:center; justify-content:center; gap:1px; font:inherit; color:inherit; }
+  .sq:nth-child(even) { background:var(--sq2); }
+  .sq.band { background:var(--band); }
+  .sq .xy { position:absolute; top:1px; left:3px; font-size:9px; color:var(--muted); pointer-events:none; }
+  .sq.sel { outline:3px solid var(--sel); outline-offset:-3px; }
+  .sq.dest { outline:3px solid var(--move); outline-offset:-3px; cursor:pointer; }
+  .sq.dest.atk { outline-color:var(--atk); }
+  .sq.mine { cursor:pointer; }
+  .sq.last::after { content:""; position:absolute; inset:2px; border:2px dashed var(--muted); pointer-events:none; }
+  .sq.fight::before { content:"\2694"; position:absolute; right:3px; top:0; color:var(--atk); font-size:13px; }
+  .chip { min-width:78%; padding:1px 4px; border-radius:4px; font-size:13px; font-weight:650; text-align:center; color:#fff; line-height:1.25; }
+  .chip.o0 { background:var(--red); } .chip.o1 { background:var(--blk); }
+  .chip.hid { background:repeating-linear-gradient(45deg,#7a7f93,#7a7f93 4px,#6a6f83 4px,#6a6f83 8px); }
+  .chip.hid.o0 { background:repeating-linear-gradient(45deg,#c98482,#c98482 4px,#b97472 4px,#b97472 8px); }
+  .chip.rev::after { content:" \1F441"; font-size:10px; }
+  aside { flex:1 1 320px; min-width:290px; max-width:520px; display:flex; flex-direction:column; gap:10px; }
+  .card { background:var(--panel); border:1px solid var(--line); border-radius:8px; padding:10px 12px; }
+  #status { font-weight:650; font-size:16px; }
+  #meta, .muted { color:var(--muted); font-size:13px; }
+  #log { height:260px; overflow:auto; font-size:13px; font-variant-numeric:tabular-nums; }
+  #log div { padding:1px 0; border-bottom:1px dotted var(--line); }
+  .ev-me { color:var(--fg); } .ev-opp { color:var(--muted); } .ev-combat { color:var(--atk); font-weight:600; }
+  button, select { font:inherit; color:inherit; background:var(--panel); border:1px solid var(--line); border-radius:6px; padding:5px 10px; }
+  button { cursor:pointer; } button:disabled { opacity:.45; cursor:default; }
+  button.primary { background:var(--move); color:#fff; border-color:var(--move); }
+  .row { display:flex; gap:8px; flex-wrap:wrap; align-items:center; }
+  #palette { display:flex; flex-wrap:wrap; gap:5px; }
+  #palette button { padding:3px 8px; font-weight:650; }
+  #palette button.picked { opacity:.35; text-decoration:line-through; }
+  #palette button.cur { outline:3px solid var(--sel); }
+  #err { color:var(--atk); font-size:13px; min-height:1.2em; }
+  .hidden { display:none !important; }
+  textarea { width:100%; min-height:58px; font:inherit; font-size:14px; color:inherit; background:var(--bg); border:1px solid var(--line); border-radius:6px; padding:6px; resize:vertical; }
+  #tally { width:100%; border-collapse:collapse; font-size:14px; font-variant-numeric:tabular-nums; }
+  #tally th, #tally td { text-align:right; padding:2px 6px; border-bottom:1px solid var(--line); }
+  #tally th:first-child, #tally td:first-child { text-align:left; }
+  #recent { font-size:13px; color:var(--muted); max-height:120px; overflow:auto; margin-top:6px; }
+  .rW { color:var(--move); font-weight:650; } .rL { color:var(--atk); font-weight:650; } .rD { font-weight:650; }
+  a.btn { display:inline-block; text-decoration:none; color:inherit; border:1px solid var(--line); border-radius:6px; padding:5px 10px; background:var(--panel); }
+  a.btn.primary { background:var(--move); color:#fff; border-color:var(--move); }
+  kbd { font:12px monospace; background:var(--sq1); border:1px solid var(--line); border-radius:3px; padding:0 4px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Checards vs bots</h1>
+  <span class="muted" id="oppLabel"></span>
+</header>
+<main>
+  <div id="boardWrap">
+    <div id="board" aria-label="board"></div>
+    <div class="muted" style="margin-top:6px">Your cards show their names; the enemy's stay hidden (&#x1F441; = revealed by a fight). Coordinates are (x,y) as in the game records.</div>
+  </div>
+  <aside>
+    <div class="card" id="setupCard">
+      <div class="row">
+        <label>You are <select id="side"><option value="0">Red (moves first)</option><option value="1">Black</option></select></label>
+        <label>Opponent <select id="opp"></select></label>
+      </div>
+      <p class="muted" style="margin:8px 0 4px">Setup: pick a card, then a highlighted square. Both aces are required (7 cards). Click a placed card to take it back.</p>
+      <div id="palette"></div>
+      <div class="row" style="margin-top:8px">
+        <button id="auto">Auto (formation book)</button>
+        <button id="clear">Clear</button>
+        <button id="start" class="primary" disabled>Start game</button>
+        <span id="setupCount" class="muted"></span>
+      </div>
+    </div>
+    <div class="card">
+      <div id="status">Choose a setup.</div>
+      <div id="meta"></div>
+      <div class="row" style="margin-top:8px">
+        <button id="spawn" disabled>Spawn a card</button>
+        <button id="cancel" disabled>Cancel selection</button>
+        <button id="resign" disabled>Resign</button>
+        <button id="save" class="hidden">Download game record</button>
+        <button id="again" class="hidden">New game</button>
+      </div>
+      <div id="chooser" class="row hidden" style="margin-top:8px"></div>
+      <div id="err"></div>
+    </div>
+    <div class="card"><div class="muted">Lost cards</div><div id="dead" class="muted"></div></div>
+    <div class="card"><div id="log"></div></div>
+    <div class="card" id="resultsCard">
+      <div class="row" style="justify-content:space-between"><b>Results</b><span class="muted" id="noteCount"></span></div>
+      <table id="tally"><thead><tr><th>Opponent</th><th>You won</th><th>Draw</th><th>You lost</th><th>Abandoned</th></tr></thead><tbody></tbody></table>
+      <div id="recent"></div>
+      <p class="muted" style="margin:8px 0 4px">Notes for Claude: anything odd, a blunder you spotted, a position where the bot looked lost. They are saved with the current (or last) game.</p>
+      <textarea id="note" placeholder="e.g. turn 14: it left its ace next to my Joker"></textarea>
+      <div class="row" style="margin-top:6px">
+        <button id="addNote">Save note</button>
+        <a class="btn primary" id="dlAll" href="/download">Download all results</a>
+        <span class="muted" id="noteMsg"></span>
+      </div>
+      <p class="muted" style="margin:6px 0 0">Send the downloaded <code>checards_results_….jsonl</code> file back in the chat. It holds every game's full record, your notes, and the tally.</p>
+    </div>
+  </aside>
+</main>
+<script>
+"use strict";
+const $ = id => document.getElementById(id);
+const N = 7;
+let human = 0, view = null, since = 0, playing = false, setup = [], curCard = null;
+let lastDone = false;
+let sel = null /* {x,y} */, selCard = null, spawnMode = false, lastMove = null, fights = new Set();
+
+async function api(o) {
+  const r = await fetch('/api', { method: 'POST', body: JSON.stringify(o) });
+  return r.json();
+}
+const deckOf = f => { const su = f === 0 ? ['D','H'] : ['C','S']; const d = ['Jkr*', 'A'+su[0], 'A'+su[1]];
+  for (const r of ['9','10','J','Q','K']) for (const s of su) d.push(r+s); return d; };
+const pretty = n => n === 'Jkr*' ? 'Joker' : n;
+const dispRow = y => human === 0 ? N-1-y : y;           // your home row is always at the bottom
+const bandRows = () => human === 0 ? [0,1,2] : [4,5,6];
+const sqEl = {};
+
+function buildBoard() {
+  const b = $('board'); b.innerHTML = '';
+  for (let r = 0; r < N; r++) for (let x = 0; x < N; x++) {
+    const y = human === 0 ? N-1-r : r;
+    const e = document.createElement('button'); e.className = 'sq'; e.dataset.x = x; e.dataset.y = y;
+    e.title = `(${x},${y})`; e.addEventListener('click', () => onSquare(x, y));
+    sqEl[x+','+y] = e; b.appendChild(e);
+  }
+}
+
+function chipHtml(c, mineKnown) {
+  const hid = c.n === undefined;
+  return `<span class="chip o${c.o} ${hid ? 'hid' : ''} ${c.r && c.o !== human ? 'rev' : ''}">${hid ? '?' : pretty(c.n)}</span>`;
+}
+
+function render() {
+  const cells = {};
+  const src = playing || (view && view.done) ? (view.done && view.final ? view.final : view.board) : [];
+  for (const t of src) cells[t.x+','+t.y] = t.c;
+  const legal = (view && view.awaiting) ? view.legal : [];
+  const movable = new Set(legal.filter(a => a.f).map(a => a.f[0]+','+a.f[1]));
+  const dests = new Set();
+  if (sel && selCard) for (const a of legal) if (a.f && a.f[0]===sel.x && a.f[1]===sel.y && a.c===selCard) dests.add(a.t[0]+','+a.t[1]);
+  if (spawnMode) for (const a of legal) if (a.s) dests.add(a.col+','+(human===0?0:N-1));
+  for (const k in sqEl) {
+    const e = sqEl[k], [x, y] = k.split(',').map(Number);
+    let h = '<span class="xy">'+x+','+y+'</span>';
+    const cs = cells[k] || [];
+    for (const c of cs) h += chipHtml(c);
+    e.innerHTML = h;
+    const inBand = !playing && bandRows().includes(y);
+    e.className = 'sq' + (inBand ? ' band' : '') + (sel && sel.x===x && sel.y===y ? ' sel' : '')
+      + (dests.has(k) ? ' dest' + (cs.some(c => c.o !== human) ? ' atk' : '') : '')
+      + (movable.has(k) && !sel && !spawnMode ? ' mine' : '')
+      + (lastMove && ((lastMove.f && lastMove.f.join()===k) || (lastMove.t && lastMove.t.join()===k)) ? ' last' : '')
+      + (fights.has(k) ? ' fight' : '');
+  }
+  if (!playing) renderSetupCards();
+}
+
+/* ---- setup ---- */
+function renderSetupCards() {
+  for (const k in sqEl) { const e = sqEl[k]; e.querySelectorAll('.chip').forEach(c => c.remove()); }
+  for (const s of setup) {
+    const e = sqEl[s.x+','+s.y]; if (e) e.insertAdjacentHTML('beforeend', chipHtml({ n: s.n, o: human, r: 0 }));
+  }
+  const pal = $('palette'); pal.innerHTML = '';
+  for (const n of deckOf(human)) {
+    const b = document.createElement('button'); b.textContent = pretty(n);
+    if (setup.some(s => s.n === n)) b.className = 'picked';
+    else if (curCard === n) b.className = 'cur';
+    b.addEventListener('click', () => { if (!setup.some(s => s.n === n)) { curCard = n; renderSetupCards(); } });
+    pal.appendChild(b);
+  }
+  const aces = setup.filter(s => s.n[0] === 'A').length;
+  $('setupCount').textContent = `${setup.length}/7 placed, ${aces}/2 aces`;
+  $('start').disabled = !(setup.length === 7 && aces === 2);
+}
+function onSetupSquare(x, y) {
+  if (!bandRows().includes(y)) return;
+  const at = setup.findIndex(s => s.x === x && s.y === y);
+  if (at >= 0) { setup.splice(at, 1); renderSetupCards(); return; }
+  if (!curCard || setup.length >= 7) return;
+  setup.push({ n: curCard, x, y }); curCard = null; renderSetupCards();
+}
+$('auto').onclick = async () => { const r = await api({ cmd: 'auto_setup', human }); if (r.ok) { setup = r.setup; curCard = null; render(); } };
+$('clear').onclick = () => { setup = []; curCard = null; render(); };
+$('side').onchange = () => { human = +$('side').value; setup = []; curCard = null; buildBoard(); render(); };
+
+/* ---- play ---- */
+$('start').onclick = async () => {
+  $('err').textContent = ''; $('start').disabled = true; $('status').textContent = 'Starting…';
+  const r = await api({ cmd: 'new', human, opp: $('opp').value, setup, wait_ms: 8000 });
+  if (!r.ok) { $('err').textContent = r.error; $('status').textContent = 'Could not start.'; $('start').disabled = false; return; }
+  playing = true; lastDone = false; since = 0; log(null); lastMove = null; fights = new Set(); sel = null; spawnMode = false;
+  $('setupCard').classList.add('hidden'); $('oppLabel').textContent = 'opponent: ' + $('opp').value;
+  apply(r); poll();
+};
+
+function logLine(cls, text) { const d = document.createElement('div'); d.className = cls; d.textContent = text; $('log').appendChild(d); $('log').scrollTop = 1e9; }
+function log(x) { if (x === null) $('log').innerHTML = ''; }
+const side = m => m === human ? 'You' : 'Opp';
+
+function apply(r) {
+  if (!r.ok) { $('err').textContent = r.error || 'error'; return; }
+  view = r; human = r.human;
+  for (const ev of r.events) {
+    if (ev.t === 'move') { lastMove = { f: ev.f, t: ev.to };
+      logLine(ev.m === human ? 'ev-me' : 'ev-opp', `${side(ev.m)}: ${ev.c ? pretty(ev.c) + ' ' : ''}(${ev.f})→(${ev.to})${ev.atk ? ' attack' : ''}`); }
+    else if (ev.t === 'spawn') logLine(ev.m === human ? 'ev-me' : 'ev-opp', `${side(ev.m)}: spawn in column ${ev.col}`);
+    else if (ev.t === 'combat') { fights.add(ev.at.join());
+      logLine('ev-combat', `Fight at (${ev.at}): ${ev.attCards.map(pretty).join('+')} attacks ${ev.defCards.map(pretty).join('+')} → ` +
+        (ev.attDied && ev.defDied ? 'both destroyed' : ev.attDied ? 'attacker destroyed' : ev.defDied ? 'defender destroyed' : 'both survive')); }
+  }
+  since = r.nev;
+  if (r.events.some(e => e.t === 'move' || e.t === 'spawn')) fights = new Set(r.events.filter(e => e.t === 'combat').map(e => e.at.join()));
+  const mine = r.mover === human;
+  const names = ['Red', 'Black'];
+  let st;
+  if (r.done) {
+    const txt = { RedWins: 'Red wins', BlackWins: 'Black wins', DrawMutual: 'Draw: mutual destruction', DrawInactivity: 'Draw: no combat for too long', AbortedPlyLimit: 'Stopped: move limit' }[r.end] || r.end;
+    const won = (r.end === 'RedWins' && human === 0) || (r.end === 'BlackWins' && human === 1);
+    st = (r.error ? 'Game error: ' + r.error : (won ? 'You win! ' : /Wins/.test(r.end) ? 'You lose. ' : '') + txt);
+  } else st = r.awaiting ? `Your move — ${r.moves} move${r.moves === 1 ? '' : 's'} left` : (mine ? 'Applying…' : `${r.opp} is thinking…`);
+  $('status').textContent = st;
+  $('meta').textContent = `Turn ${r.turn} · ${names[r.mover]} to move · draw piles: you ${r.draw[human]}, enemy ${r.draw[1-human]} · quiet plies ${r.inact}/${r.inactMax}`;
+  $('dead').textContent = `you: ${r.dead[human].map(pretty).join(' ') || '-'}   enemy: ${r.dead[1-human].map(pretty).join(' ') || '-'}`;
+  $('spawn').disabled = !(r.awaiting && r.legal.some(a => a.s));
+  $('cancel').disabled = !(sel || spawnMode);
+  $('resign').disabled = !playing || !!r.done;
+  if (r.done && !lastDone) refreshResults();
+  lastDone = !!r.done;
+  $('save').classList.toggle('hidden', !r.done || !!r.error); $('again').classList.toggle('hidden', !r.done);
+  if (!r.awaiting) { sel = null; selCard = null; spawnMode = false; $('chooser').classList.add('hidden'); }
+  render();
+}
+
+async function poll() {
+  while (playing && view && !view.done && !view.awaiting) { const r = await api({ cmd: 'state', since, wait_ms: 1500 }); apply(r); if (!r.ok) break; }
+}
+
+function onSquare(x, y) {
+  if (!playing) { onSetupSquare(x, y); return; }
+  if (!view || !view.awaiting) return;
+  const k = x+','+y, legal = view.legal;
+  if (spawnMode) { if (legal.some(a => a.s && a.col === x) && y === (human === 0 ? 0 : N-1)) doAct({ cmd: 'spawn', col: x }); return; }
+  if (sel && selCard) {
+    const m = legal.find(a => a.f && a.f[0]===sel.x && a.f[1]===sel.y && a.c===selCard && a.t[0]===x && a.t[1]===y);
+    if (m) { doAct({ cmd: 'act', from: m.f, to: m.t, card: m.c }); return; }
+    if (sel.x === x && sel.y === y) { clearSel(); return; }
+  }
+  const cards = [...new Set(legal.filter(a => a.f && a.f[0]===x && a.f[1]===y).map(a => a.c))];
+  if (!cards.length) { clearSel(); return; }
+  sel = { x, y }; selCard = null;
+  if (cards.length === 1) { selCard = cards[0]; $('chooser').classList.add('hidden'); }
+  else {
+    const ch = $('chooser'); ch.classList.remove('hidden'); ch.innerHTML = '<span class="muted">Move which card?</span>';
+    for (const c of cards) { const b = document.createElement('button'); b.textContent = pretty(c); b.onclick = () => { selCard = c; render(); }; ch.appendChild(b); }
+  }
+  $('cancel').disabled = false; render();
+}
+function clearSel() { sel = null; selCard = null; spawnMode = false; $('chooser').classList.add('hidden'); $('cancel').disabled = true; render(); }
+async function doAct(o) {
+  $('err').textContent = ''; sel = null; selCard = null; spawnMode = false; $('chooser').classList.add('hidden');
+  const r = await api({ ...o, since }); apply(r); poll();
+}
+$('spawn').onclick = () => { spawnMode = true; sel = null; $('cancel').disabled = false; render(); };
+$('cancel').onclick = clearSel;
+$('again').onclick = () => { playing = false; view = null; setup = []; curCard = null; lastMove = null; fights = new Set(); $('setupCard').classList.remove('hidden');
+  $('status').textContent = 'Choose a setup.'; $('meta').textContent = ''; $('dead').textContent = ''; $('oppLabel').textContent = '';
+  $('again').classList.add('hidden'); $('save').classList.add('hidden'); buildBoard(); render(); };
+$('save').onclick = async () => {
+  const r = await api({ cmd: 'export' }); if (!r.ok) { $('err').textContent = r.error; return; }
+  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify(r.record)], { type: 'application/json' }));
+  a.download = 'checards-vs-' + $('opp').value.replace(/\W+/g, '_') + '-' + new Date().toISOString().replace(/[:.]/g, '-') + '.json'; a.click();
+};
+
+async function refreshResults() {
+  try {
+    const s = await (await fetch('/summary')).json();
+    const tb = document.querySelector('#tally tbody'); tb.innerHTML = '';
+    const opps = Object.keys(s.tally);
+    if (!opps.length) tb.innerHTML = '<tr><td colspan="5" class="muted">No games yet.</td></tr>';
+    for (const o of opps) { const t = s.tally[o]; const tr = document.createElement('tr');
+      tr.innerHTML = `<td></td><td>${t.W}</td><td>${t.D}</td><td>${t.L}</td><td>${t.abandoned}</td>`; tr.firstChild.textContent = o; tb.appendChild(tr); }
+    const rc = $('recent'); rc.innerHTML = '';
+    for (const g of s.recent) { const d = document.createElement('div'); const res = g.type === 'abandoned' ? 'abandoned' : g.result;
+      d.innerHTML = `<span class="r${res}"></span> `; d.firstChild.textContent = { W: 'Won', D: 'Draw', L: 'Lost', abandoned: 'Abandoned' }[res] || res;
+      d.append(`game ${g.game} vs ${g.opp}, ${g.type === 'resign' ? 'resigned,' : ({ DrawInactivity: 'no-combat draw,', DrawMutual: 'mutual destruction,', AbortedPlyLimit: 'move limit,' }[g.end] || '')} turn ${g.turn ?? '?'} · ${(g.time || '').slice(0, 16).replace('T', ' ')}`);
+      rc.appendChild(d); }
+    $('noteCount').textContent = s.notes ? `${s.notes} note${s.notes === 1 ? '' : 's'} saved` : '';
+  } catch (e) { $('recent').textContent = 'Results unavailable: ' + e; }
+}
+$('addNote').onclick = async () => {
+  const text = $('note').value.trim(); if (!text) return;
+  const r = await (await fetch('/note', { method: 'POST', body: JSON.stringify({ text, turn: view ? view.turn : null }) })).json();
+  $('noteMsg').textContent = r.ok ? 'Saved.' : (r.error || 'not saved'); if (r.ok) $('note').value = '';
+  setTimeout(() => $('noteMsg').textContent = '', 2500); refreshResults();
+};
+$('resign').onclick = async () => {
+  $('resign').disabled = true;
+  const r = await (await fetch('/resign', { method: 'POST', body: '{}' })).json();
+  if (!r.ok) { $('err').textContent = r.error; return; }
+  playing = false; view = null; $('status').textContent = 'You resigned. The game is logged as a loss.';
+  $('again').classList.remove('hidden'); $('spawn').disabled = true; $('cancel').disabled = true;
+  refreshResults();
+};
+
+(async () => {
+  buildBoard();
+  refreshResults();
+  const c = await api({ cmd: 'config' });
+  if (!c.ok) { $('err').textContent = c.error || 'engine not reachable'; return; }
+  for (const o of c.opponents) { const e = document.createElement('option'); e.value = o.label; e.textContent = o.label; $('opp').appendChild(e); }
+  render();
+})();
+</script>
+</body>
+</html>
